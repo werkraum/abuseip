@@ -30,8 +30,10 @@ a scheduler task "Execute console commands":
     vendor/bin/typo3 abuseip:update
 
 Frontend requests never download the list. They read it from
-`var/abuseip/abuseip.json`. Until the command has run, nothing is blocked
-except the blacklist.
+`var/abuseip/abuseip.json`. Without a list, requests are not checked
+against it and pass through; only the blacklist still applies. A warning
+naming the command is written to the TYPO3 log then, at most every five
+minutes.
 
 ## Configuration
 
@@ -66,7 +68,9 @@ package's `Configuration/Services.yaml`. The site package has to require
 
 * Run `vendor/bin/typo3 abuseip:update` after the update and schedule it
   (see Installation). The list moved from `typo3temp/assets/abuseip/` to
-  `var/abuseip/`; you can delete the old directory.
+  `var/abuseip/`. Until the command has written the new file, the old one
+  keeps being used and a warning is logged. Afterwards you can delete
+  `typo3temp/assets/abuseip/`.
 * TYPO3 12 needs 12.4.9 or later.
 
 ## Development

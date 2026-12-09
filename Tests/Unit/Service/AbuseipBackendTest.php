@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Werkraum\Abuseip\Tests\Unit\Service;
 
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\NullLogger;
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use TYPO3\CMS\Core\Http\RequestFactory;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
@@ -21,7 +22,7 @@ final class AbuseipBackendTest extends UnitTestCase
         $cache->method('get')->willReturn(
             array_flip([ip2long('192.0.2.1'), ip2long('198.51.100.23')])
         );
-        $this->subject = new AbuseipBackend($cache, self::createStub(RequestFactory::class), 'unused');
+        $this->subject = new AbuseipBackend($cache, self::createStub(RequestFactory::class), new NullLogger(), 'unused');
     }
 
     #[Test]

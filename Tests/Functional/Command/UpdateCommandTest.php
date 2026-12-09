@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Werkraum\Abuseip\Tests\Functional\Command;
 
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\NullLogger;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use TYPO3\CMS\Core\Cache\CacheManager;
@@ -58,6 +59,7 @@ final class UpdateCommandTest extends FunctionalTestCase
         $backend = new AbuseipBackend(
             $this->get(CacheManager::class)->getCache('abuseip'),
             $this->get(RequestFactory::class),
+            new NullLogger(),
             $source
         );
         return new CommandTester(new UpdateCommand($backend));

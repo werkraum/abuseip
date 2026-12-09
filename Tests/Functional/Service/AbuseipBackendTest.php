@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Werkraum\Abuseip\Tests\Functional\Service;
 
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\AbstractLogger;
 use TYPO3\CMS\Core\Cache\CacheManager;
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use TYPO3\CMS\Core\Core\Environment;
@@ -18,10 +19,24 @@ final class AbuseipBackendTest extends FunctionalTestCase
 
     private FrontendInterface $cache;
 
+    /**
+     * @var AbstractLogger&object{records: list<array{level: mixed, message: string}>}
+     */
+    private AbstractLogger $logger;
+
     protected function setUp(): void
     {
         parent::setUp();
         @unlink($this->localListPath());
+        @unlink($this->legacyListPath());
+        $this->logger = new class extends AbstractLogger {
+            public array $records = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->records[] = ['level' => $level, 'message' => (string)$message];
+            }
+        };
         $this->cache = $this->get(CacheManager::class)->getCache('abuseip');
         $this->cache->flush();
     }
@@ -71,6 +86,43 @@ final class AbuseipBackendTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function missingListLogsOneWarningNamingTheCommand(): void
+    {
+        $subject = $this->subjectReading(__DIR__ . '/Fixtures/blocklist.ipv4');
+
+        self::assertFalse($subject->isAbusedIp('192.0.2.1'));
+        self::assertFalse($subject->isAbusedIp('198.51.100.23'));
+
+        self::assertCount(1, $this->logger->records);
+        self::assertSame('warning', $this->logger->records[0]['level']);
+        self::assertStringContainsString('abuseip:update', $this->logger->records[0]['message']);
+    }
+
+    #[Test]
+    public function getIpsFallsBackToListOfVersionOne(): void
+    {
+        $this->writeLegacyList([ip2long('192.0.2.1')]);
+        $subject = $this->subjectReading(__DIR__ . '/Fixtures/blocklist.ipv4');
+
+        self::assertTrue($subject->isAbusedIp('192.0.2.1'));
+        self::assertCount(1, $this->logger->records);
+        self::assertSame('warning', $this->logger->records[0]['level']);
+        self::assertStringContainsString('abuseip:update', $this->logger->records[0]['message']);
+    }
+
+    #[Test]
+    public function currentListWinsOverListOfVersionOne(): void
+    {
+        $this->writeLegacyList([ip2long('203.0.113.250')]);
+        $subject = $this->subjectReading(__DIR__ . '/Fixtures/blocklist.ipv4');
+        $subject->updateFromRemoteSource();
+
+        self::assertTrue($subject->isAbusedIp('192.0.2.1'));
+        self::assertFalse($subject->isAbusedIp('203.0.113.250'));
+        self::assertSame([], $this->logger->records);
+    }
+
+    #[Test]
     public function updateFromRemoteSourceFailsForUnreadableSource(): void
     {
         $this->expectException(\RuntimeException::class);
@@ -90,7 +142,21 @@ final class AbuseipBackendTest extends FunctionalTestCase
 
     private function subjectReading(string $source): AbuseipBackend
     {
-        return new AbuseipBackend($this->cache, $this->get(RequestFactory::class), $source);
+        return new AbuseipBackend($this->cache, $this->get(RequestFactory::class), $this->logger, $source);
+    }
+
+    /**
+     * @param list<int> $ipsAsLong
+     */
+    private function writeLegacyList(array $ipsAsLong): void
+    {
+        @mkdir(dirname($this->legacyListPath()), 0777, true);
+        file_put_contents($this->legacyListPath(), json_encode($ipsAsLong));
+    }
+
+    private function legacyListPath(): string
+    {
+        return Environment::getPublicPath() . '/typo3temp/assets/abuseip/abuseip.json';
     }
 
     private function localListPath(): string

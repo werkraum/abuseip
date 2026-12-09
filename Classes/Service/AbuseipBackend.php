@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Werkraum\Abuseip\Service;
 
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use TYPO3\CMS\Core\Core\Environment;
@@ -24,6 +25,7 @@ final class AbuseipBackend
         #[Autowire(service: 'cache.abuseip')]
         private readonly FrontendInterface $cache,
         private readonly RequestFactory $requestFactory,
+        private readonly LoggerInterface $logger,
         #[Autowire(param: 'abuseip.ip_source')]
         private readonly string $source,
     ) {}
@@ -49,6 +51,9 @@ final class AbuseipBackend
     /**
      * Returns the list from the cache, or from the local file the update
      * command wrote. A frontend request never downloads the list.
+     *
+     * Without a usable list, requests are not checked against it: a warning
+     * is logged and an empty list is remembered for MISSING_LIST_LIFETIME.
      */
     public function getIps(): array
     {
@@ -59,14 +64,20 @@ final class AbuseipBackend
 
         try {
             return $this->update();
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            $this->logger->warning(
+                'No abuse IP list available, requests are not checked against it. {reason} '
+                . 'Run "vendor/bin/typo3 abuseip:update" and schedule it, e.g. daily.',
+                ['reason' => $e->getMessage()]
+            );
             $this->cache->set(self::CACHE_IDENTIFIER, [], [], self::MISSING_LIST_LIFETIME);
             return [];
         }
     }
 
     /**
-     * Loads the local file into the cache.
+     * Loads the local file into the cache. Falls back to the file version
+     * 1.0 kept in typo3temp/, until the update command wrote the current one.
      *
      * @throws \RuntimeException when there is no local file yet
      * @throws \JsonException when the local file is unreadable
@@ -75,7 +86,17 @@ final class AbuseipBackend
     {
         $filePath = $this->getFilePath();
         if (!is_file($filePath)) {
-            throw new \RuntimeException('No local abuse IP list at "' . $filePath . '", run "typo3 abuseip:update"', 1765296001);
+            $legacyFilePath = Environment::getPublicPath() . '/typo3temp/assets/abuseip/abuseip.json';
+            if (!is_file($legacyFilePath)) {
+                throw new \RuntimeException('There is no local list at "' . $filePath . '" yet.', 1765296001);
+            }
+            $this->logger->warning(
+                'Using the abuse IP list of version 1.0 from "{legacy}", which is no longer updated. '
+                . 'Run "vendor/bin/typo3 abuseip:update" and schedule it, e.g. daily. '
+                . 'The old file can be deleted afterwards.',
+                ['legacy' => $legacyFilePath]
+            );
+            $filePath = $legacyFilePath;
         }
 
         $ipsAsLong = json_decode((string)file_get_contents($filePath), true, 512, JSON_THROW_ON_ERROR);
