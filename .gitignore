@@ -1,0 +1,5 @@
+/.Build/
+/composer.lock
+/Build/phpstan/.cache/
+/.phpunit.cache/
+/var/

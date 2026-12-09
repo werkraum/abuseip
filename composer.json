@@ -12,6 +12,7 @@
   "extra": {
     "typo3/cms": {
       "extension-key": "abuseip",
+      "web-dir": ".Build/public",
       "version": "1.0.2",
       "Package": {
         "providesPackages": {}
@@ -41,5 +42,40 @@
       "homepage": "https://werkraum.net",
       "role": "Developer"
     }
-  ]
+  ],
+  "autoload-dev": {
+    "psr-4": {
+      "Werkraum\\Abuseip\\Tests\\": "Tests/"
+    }
+  },
+  "config": {
+    "vendor-dir": ".Build/vendor",
+    "bin-dir": ".Build/bin",
+    "sort-packages": true,
+    "allow-plugins": {
+      "typo3/class-alias-loader": true,
+      "typo3/cms-composer-installers": true,
+      "phpstan/extension-installer": true
+    }
+  },
+  "require-dev": {
+    "phpstan/extension-installer": "^1.4",
+    "phpstan/phpstan": "^2.1",
+    "phpstan/phpstan-phpunit": "^2.0",
+    "typo3/coding-standards": "^0.8 || ^0.9",
+    "typo3/testing-framework": "^8.2 || ^9.0"
+  },
+  "scripts": {
+    "ci:php:lint": "find Build Classes Configuration Tests ext_emconf.php ext_localconf.php -name '*.php' -print0 | xargs -0 -n1 -P4 php -l -n > /dev/null",
+    "test:unit": "phpunit -c Build/UnitTests.xml",
+    "test:functional": "phpunit -c Build/FunctionalTests.xml",
+    "test": [
+      "@test:unit",
+      "@test:functional"
+    ],
+    "ci:php:stan": "phpstan analyse -c Build/phpstan/phpstan.neon --no-progress",
+    "ci:php:cs": "php-cs-fixer check --diff",
+    "fix:php:cs": "php-cs-fixer fix",
+    "ci:composer:validate": "@composer validate --strict --no-check-publish"
+  }
 }

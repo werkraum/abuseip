@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  code-quality:
+    name: Coding standards and manifest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: intl, pdo_sqlite
+          coverage: none
+          tools: composer:v2
+
+      - run: composer update --no-progress --prefer-dist
+
+      - run: composer ci:composer:validate
+      - run: composer ci:php:cs
+
+  tests:
+    name: TYPO3 ${{ matrix.typo3 }} / PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Combinations as get.typo3.org declares them: TYPO3 12.4 supports
+        # PHP 8.1-8.4, TYPO3 13.4 and 14.3 support PHP 8.2-8.5.
+        include:
+          - { typo3: '12.4', php: '8.1' }
+          - { typo3: '12.4', php: '8.2' }
+          - { typo3: '12.4', php: '8.3' }
+          - { typo3: '12.4', php: '8.4' }
+          - { typo3: '13.4', php: '8.2' }
+          - { typo3: '13.4', php: '8.3' }
+          - { typo3: '13.4', php: '8.4' }
+          - { typo3: '13.4', php: '8.5' }
+          - { typo3: '14.3', php: '8.2' }
+          - { typo3: '14.3', php: '8.3' }
+          - { typo3: '14.3', php: '8.4' }
+          - { typo3: '14.3', php: '8.5' }
+    env:
+      typo3DatabaseDriver: pdo_sqlite
+      # Every public TYPO3 12.4 release carries security advisories since its
+      # community support ended (ELTS only), so Composer refuses to install it
+      # by default. Allow it here to keep testing against 12.4. This is
+      # a throwaway CI install and ships nowhere.
+      COMPOSER_NO_SECURITY_BLOCKING: ${{ matrix.typo3 == '12.4' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, pdo_sqlite
+          coverage: none
+          tools: composer:v2
+
+      - name: Install TYPO3 ${{ matrix.typo3 }}
+        run: |
+          composer require --no-update --no-progress \
+            "typo3/cms-core:^${{ matrix.typo3 }}" "typo3/cms-frontend:^${{ matrix.typo3 }}"
+          composer update --no-progress --prefer-dist -W
+
+      - run: composer ci:php:lint
+      - run: composer ci:php:stan
+      - run: composer test:unit
+      - run: composer test:functional

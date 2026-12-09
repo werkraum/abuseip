@@ -1,0 +1,16 @@
+includes:
+  - phpstan-baseline.neon
+
+parameters:
+  level: 5
+  phpVersion:
+    min: 80100
+    max: 80599
+  tmpDir: .cache
+  bootstrapFiles:
+    - constants.php
+  paths:
+    - ../../Classes
+    - ../../Configuration
+    - ../../Tests
+    - ../../ext_localconf.php

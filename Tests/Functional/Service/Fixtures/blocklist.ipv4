@@ -1,0 +1,7 @@
+# Example blocklist in the format of borestad/blocklist-abuseipdb
+192.0.2.1
+198.51.100.23 # inline comment
+198.51.100.23
+not-an-ip
+   203.0.113.77   
+
