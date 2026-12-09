@@ -8,8 +8,10 @@ use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Http\NormalizedParams;
+use TYPO3\CMS\Core\Http\RequestFactory;
 use TYPO3\CMS\Core\Http\Response;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -83,10 +85,9 @@ final class AbuseipTest extends UnitTestCase
 
     private function buildSubject(string $whitelist, string $blacklist): Abuseip
     {
-        $backend = self::createStub(AbuseipBackend::class);
-        $backend->method('isAbusedIp')->willReturnCallback(
-            static fn(string $ip): bool => $ip === self::ABUSED_IP
-        );
+        $cache = self::createStub(FrontendInterface::class);
+        $cache->method('get')->willReturn(array_flip([ip2long(self::ABUSED_IP)]));
+        $backend = new AbuseipBackend($cache, self::createStub(RequestFactory::class), 'unused');
         $extensionConfiguration = self::createStub(ExtensionConfiguration::class);
         $extensionConfiguration->method('get')->willReturnMap([
             ['abuseip', 'whitelistIps', $whitelist],

@@ -1,13 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Werkraum\Abuseip\Service;
 
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Http\RequestFactory;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
-class AbuseipBackend
+final class AbuseipBackend
 {
     private const CACHE_IDENTIFIER = 'abuseip';
 
@@ -18,9 +21,11 @@ class AbuseipBackend
     private const MISSING_LIST_LIFETIME = 300;
 
     public function __construct(
-        private FrontendInterface $cache,
-        private RequestFactory $requestFactory,
-        private string $source
+        #[Autowire(service: 'cache.abuseip')]
+        private readonly FrontendInterface $cache,
+        private readonly RequestFactory $requestFactory,
+        #[Autowire(param: 'abuseip.ip_source')]
+        private readonly string $source,
     ) {}
 
     public function isAbusedIp(string|int $ip): bool

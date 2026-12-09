@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Werkraum\Abuseip\Middleware;
 
 use Psr\Http\Message\ResponseInterface;
@@ -12,11 +14,11 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Frontend\Controller\ErrorController;
 use Werkraum\Abuseip\Service\AbuseipBackend;
 
-class Abuseip implements MiddlewareInterface
+final class Abuseip implements MiddlewareInterface
 {
     public function __construct(
-        private AbuseipBackend $backend,
-        private ExtensionConfiguration $extensionConfiguration
+        private readonly AbuseipBackend $backend,
+        private readonly ExtensionConfiguration $extensionConfiguration,
     ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -43,15 +45,15 @@ class Abuseip implements MiddlewareInterface
         return $handler->handle($request);
     }
 
-    private function parseIpList(array|string $list): array
+    /**
+     * @return list<string>
+     */
+    private function parseIpList(mixed $list): array
     {
-        $list = is_array($list) ? $list : explode(',', $list);
-        $list = array_filter(
-            array_map('trim', $list),
-            static fn($ip) => filter_var($ip, FILTER_VALIDATE_IP) !== false
-        )
-        ;
-        return $list;
+        $list = is_array($list) ? array_map(trim(...), $list) : GeneralUtility::trimExplode(',', (string)$list, true);
+        return array_values(array_filter(
+            $list,
+            static fn(mixed $ip): bool => filter_var($ip, FILTER_VALIDATE_IP) !== false
+        ));
     }
-
 }

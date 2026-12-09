@@ -1,17 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Werkraum\Abuseip\Command;
 
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Werkraum\Abuseip\Service\AbuseipBackend;
 
-class UpdateCommand extends Command
+#[AsCommand(name: 'abuseip:update', description: 'Download the abuse IP list and load it into the cache')]
+final class UpdateCommand extends Command
 {
-    public function __construct(protected AbuseipBackend $backend)
+    public function __construct(private readonly AbuseipBackend $backend)
     {
-        parent::__construct(null);
+        parent::__construct();
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int

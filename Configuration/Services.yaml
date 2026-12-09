@@ -12,17 +12,6 @@ services:
     factory: ['@TYPO3\CMS\Core\Cache\CacheManager', 'getCache']
     arguments: ['abuseip']
 
-  Werkraum\Abuseip\Service\AbuseipBackend:
-    arguments:
-      $cache: '@cache.abuseip'
-      $source: '%abuseip.ip_source%'
-
-  Werkraum\Abuseip\Command\UpdateCommand:
-    tags:
-      - name: console.command
-        command: 'abuseip:update'
-        description: 'Update local abuseip list'
-
 parameters:
   # https://github.com/borestad/blocklist-abuseipdb
   # Do not use the abuseipdb-s100-all.ipv4. It is only exposed for statistical usage.
