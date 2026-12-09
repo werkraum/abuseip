@@ -28,10 +28,17 @@ final class AbuseipBackend
         private readonly string $source,
     ) {}
 
+    /**
+     * The source lists IPv4 addresses only, so an IPv6 address is never
+     * listed here. Block IPv6 clients through the blacklistIps setting.
+     */
     public function isAbusedIp(string|int $ip): bool
     {
         if (is_string($ip)) {
             $ip = is_numeric($ip) ? (int)$ip : ip2long($ip);
+        }
+        if ($ip === false) {
+            return false;
         }
 
         $ips = $this->getIps();
@@ -131,16 +138,16 @@ final class AbuseipBackend
     }
 
     /**
-     * @return list<string> the IP addresses of the source, without comments and duplicates
+     * @return list<string> the IPv4 addresses of the source, without comments and duplicates
      */
     private function parseContent(string $content): array
     {
         $lines = explode("\n", $content);
 
-        // Remove inline comments and validate that every line contains a valid IP address
+        // Remove inline comments and keep the lines holding an IPv4 address
         $ips = array_filter(
             array_map(static fn(string $line): string => (string)preg_replace('/\s*#.*$/', '', trim($line)), $lines),
-            static fn(string $line): bool => filter_var($line, FILTER_VALIDATE_IP) !== false
+            static fn(string $line): bool => filter_var($line, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
         );
 
         return array_values(array_unique($ips));

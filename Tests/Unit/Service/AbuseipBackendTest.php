@@ -37,6 +37,12 @@ final class AbuseipBackendTest extends UnitTestCase
     }
 
     #[Test]
+    public function isAbusedIpReturnsFalseForIpv6Address(): void
+    {
+        self::assertFalse($this->subject->isAbusedIp('2001:db8::1'));
+    }
+
+    #[Test]
     public function isAbusedIpAcceptsLongRepresentation(): void
     {
         self::assertTrue($this->subject->isAbusedIp(ip2long('192.0.2.1')));
