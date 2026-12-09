@@ -11,7 +11,7 @@ jobs:
     name: Coding standards and manifest
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -54,7 +54,7 @@ jobs:
       # a throwaway CI install and ships nowhere.
       COMPOSER_NO_SECURITY_BLOCKING: ${{ matrix.typo3 == '12.4' && '1' || '0' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:

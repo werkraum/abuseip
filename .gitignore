@@ -3,3 +3,4 @@
 /Build/phpstan/.cache/
 /.phpunit.cache/
 /var/
+/.mcp.json
