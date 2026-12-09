@@ -8,12 +8,10 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 class AbuseipBackend
 {
-
     public function __construct(
         private FrontendInterface $cache,
         private string $source
-    ){
-    }
+    ) {}
 
     public function isAbusedIp(string|int $ip): bool
     {
@@ -23,7 +21,7 @@ class AbuseipBackend
 
         $ips = $this->getIps();
 
-        return isset($array[$ip]) || array_key_exists($ip, $ips);
+        return array_key_exists($ip, $ips);
     }
 
     public function getIps(): array
@@ -58,7 +56,7 @@ class AbuseipBackend
         if ($content !== false) {
             $ips = $this->parseContent($content);
 
-            $ipsAsLong = array_map(static function(string $ip) {
+            $ipsAsLong = array_map(static function (string $ip) {
                 return ip2long($ip);
             }, $ips);
 
@@ -75,7 +73,7 @@ class AbuseipBackend
         if (!is_dir($path)) {
             GeneralUtility::mkdir_deep($path);
         }
-        $filePath = $path . "abuseip.json";
+        $filePath = $path . 'abuseip.json';
         return $filePath;
     }
 

@@ -9,7 +9,6 @@ use Werkraum\Abuseip\Service\AbuseipBackend;
 
 class UpdateCommand extends Command
 {
-
     public function __construct(protected AbuseipBackend $backend)
     {
         parent::__construct(null);

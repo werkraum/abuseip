@@ -13,12 +13,10 @@ use Werkraum\Abuseip\Service\AbuseipBackend;
 
 class Abuseip implements MiddlewareInterface
 {
-
     public function __construct(
         private AbuseipBackend $backend,
         private ExtensionConfiguration $extensionConfiguration
-    ) {
-    }
+    ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
@@ -47,7 +45,8 @@ class Abuseip implements MiddlewareInterface
         $list = is_array($list) ? $list : explode(',', $list);
         $list = array_filter(
             array_map('trim', $list),
-            static fn($ip) => filter_var($ip, FILTER_VALIDATE_IP) !== false)
+            static fn($ip) => filter_var($ip, FILTER_VALIDATE_IP) !== false
+        )
         ;
         return $list;
     }
