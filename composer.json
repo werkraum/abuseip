@@ -1,8 +1,13 @@
 {
   "name": "werkraum/abuseip",
-  "description": "Middleware to block IP addresses from known sources",
+  "description": "Blocks IP addresses with known abuse (AbuseIPDB blocklist) with 403 before TYPO3 resolves the site. IPv4/IPv6 and CIDR white- and blacklists, list update by console command.",
   "keywords": [
     "abuseip",
+    "abuseipdb",
+    "blocklist",
+    "ip-blocking",
+    "firewall",
+    "middleware",
     "security",
     "typo3",
     "extension"
@@ -13,7 +18,7 @@
     "typo3/cms": {
       "extension-key": "abuseip",
       "web-dir": ".Build/public",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "Package": {
         "providesPackages": {}
       }

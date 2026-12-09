@@ -10,10 +10,10 @@
  */
 
 $EM_CONF[$_EXTKEY] = [
-    'title' => 'AbuseIp',
-    'description' => 'Middleware to block IP addresses from known sources',
-    'category' => 'plugin',
-    'version' => '1.1.0',
+    'title' => 'AbuseIP Blocker',
+    'description' => 'Blocks IP addresses with known abuse (AbuseIPDB blocklist) with 403 before TYPO3 resolves the site. IPv4/IPv6 and CIDR white- and blacklists, list update by console command.',
+    'category' => 'services',
+    'version' => '1.1.1',
     'author' => 'Lukas Niestroj',
     'author_email' => 'lukas.niestroj@werkraum.net',
     'author_company' => 'werkraum.net',

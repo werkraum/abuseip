@@ -37,4 +37,4 @@ jobs:
         run: |
           "$(composer global config bin-dir --absolute --quiet)/tailor" ter:publish "$VERSION" \
             --artefact="$REPOSITORY_URL/archive/$VERSION.zip" \
-            --comment="New release of version $VERSION - see details, changelog and documentation on $REPOSITORY_URL"
+            --comment="Release notes: $REPOSITORY_URL/releases/tag/$VERSION"
