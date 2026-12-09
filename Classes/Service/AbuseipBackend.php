@@ -4,12 +4,22 @@ namespace Werkraum\Abuseip\Service;
 
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use TYPO3\CMS\Core\Core\Environment;
+use TYPO3\CMS\Core\Http\RequestFactory;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 class AbuseipBackend
 {
+    private const CACHE_IDENTIFIER = 'abuseip';
+
+    /**
+     * How long a missing or unreadable local list is remembered before the
+     * next request looks for the file again.
+     */
+    private const MISSING_LIST_LIFETIME = 300;
+
     public function __construct(
         private FrontendInterface $cache,
+        private RequestFactory $requestFactory,
         private string $source
     ) {}
 
@@ -24,70 +34,110 @@ class AbuseipBackend
         return array_key_exists($ip, $ips);
     }
 
+    /**
+     * Returns the list from the cache, or from the local file the update
+     * command wrote. A frontend request never downloads the list.
+     */
     public function getIps(): array
     {
-        if (!$this->cache->has('abuseip')) {
-            try {
-                $this->update();
-            } catch (\Throwable) {
-                return [];
-            }
+        $ips = $this->cache->get(self::CACHE_IDENTIFIER);
+        if (is_array($ips)) {
+            return $ips;
         }
-        return $this->cache->get('abuseip');
+
+        try {
+            return $this->update();
+        } catch (\Throwable) {
+            $this->cache->set(self::CACHE_IDENTIFIER, [], [], self::MISSING_LIST_LIFETIME);
+            return [];
+        }
     }
 
-    public function update(): void
+    /**
+     * Loads the local file into the cache.
+     *
+     * @throws \RuntimeException when there is no local file yet
+     * @throws \JsonException when the local file is unreadable
+     */
+    public function update(): array
     {
         $filePath = $this->getFilePath();
-        if (!file_exists($filePath)) {
-            $this->updateFromRemoteSource();
+        if (!is_file($filePath)) {
+            throw new \RuntimeException('No local abuse IP list at "' . $filePath . '", run "typo3 abuseip:update"', 1765296001);
         }
 
-        $ips = file_get_contents($filePath);
-        $ipsAsLong = json_decode($ips, true, 512, JSON_THROW_ON_ERROR);
+        $ipsAsLong = json_decode((string)file_get_contents($filePath), true, 512, JSON_THROW_ON_ERROR);
 
         // save values as keys to have a fast lookup via keys
-        $this->cache->set('abuseip', array_flip($ipsAsLong));
+        $ips = array_flip($ipsAsLong);
+        $this->cache->set(self::CACHE_IDENTIFIER, $ips);
+        return $ips;
     }
 
-    public function updateFromRemoteSource(): void
+    /**
+     * Downloads the list and replaces the local file.
+     *
+     * @return int the number of addresses written
+     * @throws \RuntimeException when the source cannot be read or holds no address
+     */
+    public function updateFromRemoteSource(): int
     {
-        $content = GeneralUtility::getUrl($this->source);
-        if ($content !== false) {
-            $ips = $this->parseContent($content);
-
-            $ipsAsLong = array_map(static function (string $ip) {
-                return ip2long($ip);
-            }, $ips);
-
-            $filePath = $this->getFilePath();
-            file_put_contents($filePath, json_encode($ipsAsLong, JSON_THROW_ON_ERROR));
-            GeneralUtility::fixPermissions($filePath);
+        $ips = $this->parseContent($this->fetchSource());
+        if ($ips === []) {
+            throw new \RuntimeException('The source "' . $this->source . '" holds no IP address', 1765296002);
         }
+
+        $ipsAsLong = array_map(static fn(string $ip): int => (int)ip2long($ip), $ips);
+
+        $filePath = $this->getFilePath();
+        // Write next to the target and rename, so a concurrent request never reads half a file.
+        $temporaryFilePath = $filePath . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        file_put_contents($temporaryFilePath, json_encode($ipsAsLong, JSON_THROW_ON_ERROR));
+        GeneralUtility::fixPermissions($temporaryFilePath);
+        rename($temporaryFilePath, $filePath);
+
+        return count($ipsAsLong);
+    }
+
+    private function fetchSource(): string
+    {
+        if (preg_match('#^https?://#i', $this->source) === 1) {
+            $response = $this->requestFactory->request($this->source);
+            if ($response->getStatusCode() !== 200) {
+                throw new \RuntimeException('Fetching "' . $this->source . '" answered HTTP ' . $response->getStatusCode(), 1765296003);
+            }
+            return (string)$response->getBody();
+        }
+
+        $content = is_file($this->source) ? file_get_contents($this->source) : false;
+        if ($content === false) {
+            throw new \RuntimeException('Cannot read "' . $this->source . '"', 1765296004);
+        }
+        return $content;
     }
 
     private function getFilePath(): string
     {
-        // check if local file exists
-        $path = Environment::getPublicPath() . '/typo3temp/assets/abuseip/';
+        $path = Environment::getVarPath() . '/abuseip/';
         if (!is_dir($path)) {
             GeneralUtility::mkdir_deep($path);
         }
-        $filePath = $path . 'abuseip.json';
-        return $filePath;
+        return $path . 'abuseip.json';
     }
 
+    /**
+     * @return list<string> the IP addresses of the source, without comments and duplicates
+     */
     private function parseContent(string $content): array
     {
         $lines = explode("\n", $content);
 
         // Remove inline comments and validate that every line contains a valid IP address
         $ips = array_filter(
-            array_map(fn($line) => preg_replace('/\s*#.*$/', '', trim($line)), $lines),
-            fn($line) => filter_var($line, FILTER_VALIDATE_IP) !== false
+            array_map(static fn(string $line): string => (string)preg_replace('/\s*#.*$/', '', trim($line)), $lines),
+            static fn(string $line): bool => filter_var($line, FILTER_VALIDATE_IP) !== false
         );
 
         return array_values(array_unique($ips));
     }
-
 }

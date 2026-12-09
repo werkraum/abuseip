@@ -17,13 +17,13 @@ class UpdateCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         try {
-            $this->backend->updateFromRemoteSource();
+            $count = $this->backend->updateFromRemoteSource();
             $this->backend->update();
-            return Command::SUCCESS;
         } catch (\Throwable $e) {
-            $output->writeln($e->getMessage());
+            $output->writeln('<error>' . $e->getMessage() . '</error>');
             return Command::FAILURE;
         }
+        $output->writeln(sprintf('Updated the abuse IP list: %d addresses.', $count));
+        return Command::SUCCESS;
     }
-
 }
