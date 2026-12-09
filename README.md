@@ -5,7 +5,7 @@
 
 ## Requirements
     php >= 8.1
-    TYPO3 core 12.4 or 13.4
+    TYPO3 core 12.4, 13.4 or 14.3+
 
 ## Installation
 
