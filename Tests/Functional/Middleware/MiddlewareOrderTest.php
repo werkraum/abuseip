@@ -46,8 +46,10 @@ final class MiddlewareOrderTest extends FunctionalTestCase
      */
     private function executionOrder(): array
     {
-        // The resolved stack lists the innermost middleware first.
-        $stack = $this->get(MiddlewareStackResolver::class)->resolve('frontend')->getArrayCopy();
+        // The resolved stack lists the innermost middleware first. TYPO3 14
+        // returns it as an ArrayObject, TYPO3 12 and 13 as an array.
+        $stack = $this->get(MiddlewareStackResolver::class)->resolve('frontend');
+        $stack = $stack instanceof \ArrayObject ? $stack->getArrayCopy() : $stack;
         return array_flip(array_reverse(array_keys($stack)));
     }
 }
