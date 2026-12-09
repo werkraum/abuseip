@@ -7,6 +7,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
+use TYPO3\CMS\Core\Http\NormalizedParams;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Frontend\Controller\ErrorController;
 use Werkraum\Abuseip\Service\AbuseipBackend;
@@ -20,7 +21,9 @@ class Abuseip implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $remoteAddress = $request->getServerParams()['REMOTE_ADDR'];
+        // Honours $GLOBALS['TYPO3_CONF_VARS']['SYS']['reverseProxyIP'].
+        $normalizedParams = $request->getAttribute('normalizedParams') ?? NormalizedParams::createFromRequest($request);
+        $remoteAddress = $normalizedParams->getRemoteAddress();
 
         $whitelist = $this->extensionConfiguration->get('abuseip', 'whitelistIps');
         $whitelist = $this->parseIpList($whitelist);

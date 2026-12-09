@@ -9,6 +9,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
+use TYPO3\CMS\Core\Http\NormalizedParams;
 use TYPO3\CMS\Core\Http\Response;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -61,6 +62,25 @@ final class AbuseipTest extends UnitTestCase
         self::assertSame(200, $response->getStatusCode());
     }
 
+    #[Test]
+    public function clientAddressBehindTrustedReverseProxyIsChecked(): void
+    {
+        $this->expectAccessDenied();
+        $serverParams = ['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => self::ABUSED_IP];
+        $request = (new ServerRequest('https://example.com/', 'GET', null, [], $serverParams))
+            ->withAttribute('normalizedParams', new NormalizedParams(
+                $serverParams,
+                ['reverseProxyIP' => '10.0.0.1', 'reverseProxyHeaderMultiValue' => 'last'],
+                '',
+                ''
+            ));
+
+        $response = $this->buildSubject(whitelist: '', blacklist: '')
+            ->process($request, $this->handlerReturning(200));
+
+        self::assertSame(403, $response->getStatusCode());
+    }
+
     private function buildSubject(string $whitelist, string $blacklist): Abuseip
     {
         $backend = self::createStub(AbuseipBackend::class);
@@ -85,7 +105,9 @@ final class AbuseipTest extends UnitTestCase
 
     private function requestFrom(string $ip): ServerRequestInterface
     {
-        return new ServerRequest('https://example.com/', 'GET', null, [], ['REMOTE_ADDR' => $ip]);
+        $serverParams = ['REMOTE_ADDR' => $ip];
+        return (new ServerRequest('https://example.com/', 'GET', null, [], $serverParams))
+            ->withAttribute('normalizedParams', new NormalizedParams($serverParams, [], '', ''));
     }
 
     private function handlerReturning(int $status): RequestHandlerInterface
